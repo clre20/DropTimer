@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * /dt 指令。
+ * /dt 指令。所有文字在 messages.yml。
  */
 public final class DtCommand implements TabExecutor {
 
@@ -31,9 +31,9 @@ public final class DtCommand implements TabExecutor {
     private static final String P_WORLD = "droptimer.world";
     private static final String P_ITEM = "droptimer.item";
     private static final String P_RELOAD = "droptimer.reload";
+    public static final String P_VERSION = "droptimer.version";
 
     private static final List<String> TIMES = List.of("0:30", "1:00", "5:00", "10:00", "never");
-    private static final String FORMAT_ERROR = "&c時間格式錯誤，請用 秒 或 分:秒，例如 90 或 1:30（最長 99:59）";
 
     private final DropTimer plugin;
 
@@ -67,75 +67,84 @@ public final class DtCommand implements TabExecutor {
             case "reload" -> {
                 if (check(s, P_RELOAD)) reload(s);
             }
-            default -> Msg.send(s, "&c未知的子指令，輸入 &f/dt help &c查看說明");
+            case "version" -> {
+                if (check(s, P_VERSION)) plugin.updater().reply(s);
+            }
+            default -> Msg.say(s, "command.unknown");
         }
         return true;
     }
 
     private boolean check(CommandSender s, String perm) {
         if (s.hasPermission(perm)) return true;
-        Msg.send(s, "&c你沒有權限使用這個指令");
+        Msg.say(s, "command.no-permission");
         return false;
+    }
+
+    private static String scope(Integer worldSeconds) {
+        return Msg.t(worldSeconds == null ? "command.scope-global" : "command.scope-world");
     }
 
     // ---------------------------------------------------------------- 子指令
 
     private void status(CommandSender s) {
-        plugin.updater().checkAsync(false);
-        Msg.raw(s, "&8&m          &r &eDropTimer &fv" + plugin.getPluginMeta().getVersion() + " &8&m          ");
-        Msg.raw(s, "&7作者：&fClre20");
-        Msg.raw(s, plugin.updater().statusLine());
+        Msg.tell(s, "status.header", "version", plugin.getPluginMeta().getVersion());
+        Msg.tell(s, "status.author");
         if (s instanceof Player p) {
             String w = p.getWorld().getName();
             Integer ws = plugin.config().getWorldSeconds(w);
-            Msg.raw(s, "&7目前世界 &f" + w + "&7：&f" + TimeUtil.format(plugin.despawn().worldEffective(w))
-                    + (ws == null ? " &8（跟隨全域）" : " &8（世界設定）"));
+            Msg.tell(s, "status.world", "world", w, "time", TimeUtil.format(plugin.despawn().worldEffective(w)),
+                    "scope", scope(ws));
         } else {
-            Msg.raw(s, "&7全域：&f" + TimeUtil.format(plugin.config().getGlobalSeconds()));
+            Msg.tell(s, "status.global", "time", TimeUtil.format(plugin.config().getGlobalSeconds()));
         }
-        Msg.raw(s, "&7輸入 &f/dt help &7查看指令");
+        Msg.tell(s, "status.help-hint");
     }
 
     private void help(CommandSender s) {
-        Msg.raw(s, "&8&m          &r &eDropTimer 指令 &8&m          ");
-        line(s, P_USE, "/dt", "版本與目前設定");
-        line(s, P_USE, "/dt info", "列出所有設定");
-        line(s, P_SET, "/dt set <時間>", "設定全域（default = 原版 5:00）");
-        line(s, P_WORLD, "/dt world <世界>", "查看世界設定");
-        line(s, P_WORLD, "/dt world <世界> set <時間>", "設定世界（default = 跟隨全域）");
-        line(s, P_ITEM, "/dt item", "開啟物品規則介面");
-        line(s, P_ITEM, "/dt item add <時間>", "以主手物品新增規則");
-        line(s, P_RELOAD, "/dt reload", "重新讀取設定");
-        Msg.raw(s, "&7時間格式：&f90&7、&f1:30&7（最長 99:59）或 &fnever&7（永不消失）");
+        Msg.tell(s, "help.header");
+        line(s, P_USE, "help.status");
+        line(s, P_USE, "help.info");
+        line(s, P_SET, "help.set");
+        line(s, P_WORLD, "help.world");
+        line(s, P_WORLD, "help.world-set");
+        line(s, P_ITEM, "help.item");
+        line(s, P_ITEM, "help.item-add");
+        line(s, P_RELOAD, "help.reload");
+        line(s, P_VERSION, "help.version");
+        Msg.tell(s, "help.time-format");
     }
 
-    private void line(CommandSender s, String perm, String usage, String desc) {
-        if (s.hasPermission(perm)) Msg.raw(s, "&e" + usage + " &7- " + desc);
+    private void line(CommandSender s, String perm, String key) {
+        if (s.hasPermission(perm)) Msg.tell(s, key);
     }
 
     private void info(CommandSender s) {
-        Msg.raw(s, "&8&m          &r &eDropTimer 設定 &8&m          ");
-        Msg.raw(s, "&7全域：&f" + TimeUtil.format(plugin.config().getGlobalSeconds()));
-        Msg.raw(s, "&7世界：");
+        Msg.tell(s, "info.header");
+        Msg.tell(s, "info.global", "time", TimeUtil.format(plugin.config().getGlobalSeconds()));
+        Msg.tell(s, "info.worlds");
         Set<String> names = new LinkedHashSet<>();
         for (World w : Bukkit.getWorlds()) names.add(w.getName());
         names.addAll(plugin.config().getWorldSettings().keySet());
         for (String w : names) {
             Integer ws = plugin.config().getWorldSeconds(w);
-            String loaded = Bukkit.getWorld(w) == null ? " &8（未載入）" : "";
-            Msg.raw(s, "&8 - &f" + w + "&7：" + (ws == null
-                    ? "&7" + TimeUtil.format(plugin.config().getGlobalSeconds()) + " &8（跟隨全域）"
-                    : "&f" + TimeUtil.format(ws)) + loaded);
+            String loaded = Bukkit.getWorld(w) == null ? Msg.t("info.not-loaded") : "";
+            if (ws == null) {
+                Msg.tell(s, "info.world-follow", "world", w,
+                        "time", TimeUtil.format(plugin.config().getGlobalSeconds()), "loaded", loaded);
+            } else {
+                Msg.tell(s, "info.world-set", "world", w, "time", TimeUtil.format(ws), "loaded", loaded);
+            }
         }
         List<Rule> rules = plugin.rules().all();
-        Msg.raw(s, "&7物品規則：&f" + rules.size() + " &7條" + (rules.isEmpty() ? "" : "（/dt item 查看）"));
+        Msg.tell(s, rules.isEmpty() ? "info.rules-none" : "info.rules", "count", rules.size());
         int ext = plugin.despawn().extendedCount();
-        if (ext > 0) Msg.raw(s, "&7超過原版時間、由插件倒數中的掉落物：&f" + ext + " &7個");
+        if (ext > 0) Msg.tell(s, "info.extended", "count", ext);
     }
 
     private void set(CommandSender s, String[] a) {
         if (a.length < 2) {
-            Msg.send(s, "&c用法：/dt set <時間>");
+            Msg.say(s, "usage.set");
             return;
         }
         int seconds;
@@ -144,20 +153,20 @@ public final class DtCommand implements TabExecutor {
         } else {
             Integer v = TimeUtil.parse(a[1], true);
             if (v == null) {
-                Msg.send(s, FORMAT_ERROR);
+                Msg.say(s, "command.format-error");
                 return;
             }
             seconds = v;
         }
         plugin.config().setGlobal(seconds);
         int n = plugin.despawn().applyAll();
-        Msg.send(s, "&a全域掉落物消失時間已設為 &f" + TimeUtil.format(seconds) + " &a（原版 5:00），已重新計時 &f" + n + " &a個掉落物");
+        Msg.say(s, "set.done", "time", TimeUtil.format(seconds), "count", n);
         neverWarn(s, seconds);
     }
 
     private void world(CommandSender s, String[] a) {
         if (a.length < 2) {
-            Msg.send(s, "&c用法：/dt world <世界> [set <時間>]");
+            Msg.say(s, "usage.world");
             return;
         }
         String name = a[1];
@@ -168,20 +177,20 @@ public final class DtCommand implements TabExecutor {
 
         if (a.length == 2) {
             if (!known) {
-                Msg.send(s, "&c找不到世界：" + name);
+                Msg.say(s, "world.not-found", "world", name);
                 return;
             }
             Integer ws = plugin.config().getWorldSeconds(name);
-            Msg.send(s, "&f" + name + " &7的掉落物消失時間：&f" + TimeUtil.format(plugin.despawn().worldEffective(name))
-                    + (ws == null ? " &8（跟隨全域）" : " &8（世界設定）"));
+            Msg.say(s, "world.show", "world", name, "time", TimeUtil.format(plugin.despawn().worldEffective(name)),
+                    "scope", scope(ws));
             return;
         }
         if (!a[2].equalsIgnoreCase("set") || a.length < 4) {
-            Msg.send(s, "&c用法：/dt world <世界> set <時間>");
+            Msg.say(s, "usage.world-set");
             return;
         }
         if (!known) {
-            Msg.send(s, "&c找不到世界：" + name);
+            Msg.say(s, "world.not-found", "world", name);
             return;
         }
         Integer seconds;
@@ -190,24 +199,23 @@ public final class DtCommand implements TabExecutor {
         } else {
             seconds = TimeUtil.parse(a[3], true);
             if (seconds == null) {
-                Msg.send(s, FORMAT_ERROR);
+                Msg.say(s, "command.format-error");
                 return;
             }
         }
         plugin.config().setWorld(name, seconds);
         int n = plugin.despawn().applyAll();
         if (seconds == null) {
-            Msg.send(s, "&f" + name + " &a已改為跟隨全域（&f" + TimeUtil.format(plugin.config().getGlobalSeconds())
-                    + "&a），已重新計時 &f" + n + " &a個掉落物");
+            Msg.say(s, "world.follow", "world", name, "time", TimeUtil.format(plugin.config().getGlobalSeconds()), "count", n);
         } else {
-            Msg.send(s, "&f" + name + " &a的掉落物消失時間已設為 &f" + TimeUtil.format(seconds) + "&a，已重新計時 &f" + n + " &a個掉落物");
+            Msg.say(s, "world.set", "world", name, "time", TimeUtil.format(seconds), "count", n);
             neverWarn(s, seconds);
         }
     }
 
     private void item(CommandSender s, String[] a) {
         if (!(s instanceof Player p)) {
-            Msg.send(s, "&c只有玩家可以使用");
+            Msg.say(s, "command.player-only");
             return;
         }
         if (a.length == 1) {
@@ -215,17 +223,17 @@ public final class DtCommand implements TabExecutor {
             return;
         }
         if (!a[1].equalsIgnoreCase("add") || a.length < 3) {
-            Msg.send(s, "&c用法：/dt item 或 /dt item add <時間>");
+            Msg.say(s, "usage.item");
             return;
         }
         Integer seconds = TimeUtil.parse(a[2], true);
         if (seconds == null) {
-            Msg.send(s, FORMAT_ERROR);
+            Msg.say(s, "command.format-error");
             return;
         }
         ItemStack hand = p.getInventory().getItemInMainHand();
         if (hand.getType().isAir()) {
-            Msg.send(s, "&c請把物品拿在主手");
+            Msg.say(s, "item.hand-empty");
             return;
         }
         Rule same = plugin.rules().findSameItem(hand);
@@ -238,20 +246,19 @@ public final class DtCommand implements TabExecutor {
                     plugin.rules().all().size());
         }
         int n = plugin.despawn().applyAll();
-        Msg.send(s, (same != null ? "&a已更新規則 #" : "&a已新增規則 #") + saved.id()
-                + "（完整 NBT、" + TimeUtil.format(seconds) + "），已重新計時 &f" + n + " &a個掉落物");
+        Msg.say(s, same != null ? "item.updated" : "item.added", "id", saved.id(), "time", TimeUtil.format(seconds), "count", n);
         neverWarn(s, seconds);
     }
 
     private void reload(CommandSender s) {
         plugin.reloadAll();
         int n = plugin.despawn().applyAll();
-        Msg.send(s, "&a已重新讀取設定，已重新計時 &f" + n + " &a個掉落物");
+        Msg.say(s, "command.reloaded", "count", n);
     }
 
     private void neverWarn(CommandSender s, int seconds) {
         if (seconds == TimeUtil.NEVER) {
-            Msg.send(s, "&e注意：永不消失的掉落物會一直留在地上，數量多時可能造成卡頓");
+            Msg.say(s, "command.never-warning");
         }
     }
 
@@ -266,6 +273,7 @@ public final class DtCommand implements TabExecutor {
             if (s.hasPermission(P_WORLD)) out.add("world");
             if (s.hasPermission(P_ITEM)) out.add("item");
             if (s.hasPermission(P_RELOAD)) out.add("reload");
+            if (s.hasPermission(P_VERSION)) out.add("version");
         } else {
             String sub = a[0].toLowerCase(Locale.ROOT);
             if (sub.equals("set") && a.length == 2 && s.hasPermission(P_SET)) {

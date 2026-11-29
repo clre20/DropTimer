@@ -53,7 +53,7 @@ public final class TimeUtil {
 
     /** 顯示用：分:秒，秒補兩位；永不消失顯示「永不消失」 */
     public static String format(int seconds) {
-        if (seconds == NEVER) return "永不消失";
+        if (seconds == NEVER) return Msg.t("time.never");
         return (seconds / 60) + ":" + String.format("%02d", seconds % 60);
     }
 

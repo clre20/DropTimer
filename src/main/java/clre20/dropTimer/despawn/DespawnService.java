@@ -8,6 +8,7 @@ import clre20.dropTimer.util.TimeUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
@@ -15,6 +16,7 @@ import org.bukkit.scheduler.BukkitTask;
 
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -28,6 +30,8 @@ import java.util.UUID;
  *     <li>永不消失：設為永不消失</li>
  * </ul>
  * 每個掉落物用 PDC 記下套用的設定（applied），設定改變時才重新計時。
+ * 插件倒數中的掉落物只在記憶體記「UUID → 到期 tick」（不持有實體），
+ * 剩餘時間只在區塊卸載與關服時寫回 PDC，倒數期間不會每秒寫入。
  */
 public final class DespawnService {
 
@@ -39,8 +43,8 @@ public final class DespawnService {
     private final NamespacedKey appliedKey;
     private final NamespacedKey remainKey;
 
-    /** 正在由插件倒數的掉落物 */
-    private final Map<UUID, Item> extended = new HashMap<>();
+    /** 正在由插件倒數的掉落物：UUID → 到期的伺服器 tick */
+    private final Map<UUID, Long> extended = new HashMap<>();
     private BukkitTask task;
 
     public DespawnService(DropTimer plugin, ConfigManager config, RuleManager rules) {
@@ -58,8 +62,12 @@ public final class DespawnService {
     public void stop() {
         if (task != null) task.cancel();
         // 把剩餘時間寫回去，下次啟動接著算
-        for (Item item : extended.values()) {
-            if (item.isValid()) item.getPersistentDataContainer().set(remainKey, PersistentDataType.LONG, remainingOf(item));
+        long now = Bukkit.getCurrentTick();
+        for (Map.Entry<UUID, Long> e : extended.entrySet()) {
+            Entity entity = Bukkit.getEntity(e.getKey());
+            if (entity instanceof Item item && item.isValid()) {
+                item.getPersistentDataContainer().set(remainKey, PersistentDataType.LONG, Math.max(1, e.getValue() - now));
+            }
         }
         extended.clear();
     }
@@ -67,17 +75,17 @@ public final class DespawnService {
     // ---------------------------------------------------------------- 決定設定
 
     /** 套用結果：sig 用來判斷設定是否改變 */
-    public record Target(String sig, int seconds, String source) {
+    public record Target(String sig, int seconds) {
     }
 
     public Target resolve(World world, org.bukkit.inventory.ItemStack stack) {
         String w = world.getName();
         Rule r = rules.match(stack, w);
-        if (r != null) return new Target("r" + r.id() + ":" + r.seconds(), r.seconds(), "物品規則 #" + r.id());
+        if (r != null) return new Target("r" + r.id() + ":" + r.seconds(), r.seconds());
         Integer ws = config.getWorldSeconds(w);
-        if (ws != null) return new Target("w" + w + ":" + ws, ws, "世界設定");
+        if (ws != null) return new Target("w" + w + ":" + ws, ws);
         int g = config.getGlobalSeconds();
-        return new Target("g:" + g, g, "全域設定");
+        return new Target("g:" + g, g);
     }
 
     /** 世界層級的有效時間（不看物品規則） */
@@ -102,7 +110,8 @@ public final class DespawnService {
 
         Target t = resolve(item.getWorld(), item.getItemStack());
         if (t.sig().equals(old)) {
-            if (pdc.has(remainKey, PersistentDataType.LONG)) extended.put(item.getUniqueId(), item);
+            Long remain = pdc.get(remainKey, PersistentDataType.LONG);
+            if (remain != null) extended.put(item.getUniqueId(), Bukkit.getCurrentTick() + remain);
             return false;
         }
 
@@ -121,8 +130,9 @@ public final class DespawnService {
             handToVanilla(item, ticks, rate);
         } else {
             item.setUnlimitedLifetime(true);
+            // 先寫一次，萬一伺服器崩潰沒走到卸載也還有剩餘時間
             pdc.set(remainKey, PersistentDataType.LONG, ticks);
-            extended.put(item.getUniqueId(), item);
+            extended.put(item.getUniqueId(), Bukkit.getCurrentTick() + ticks);
         }
         return true;
     }
@@ -146,33 +156,41 @@ public final class DespawnService {
 
     // ---------------------------------------------------------------- 倒數
 
-    private long remainingOf(Item item) {
-        Long v = item.getPersistentDataContainer().get(remainKey, PersistentDataType.LONG);
-        return v == null ? 0 : v;
+    /** 區塊卸載：把剩餘時間寫回這些掉落物的 PDC，並停止在記憶體倒數。 */
+    public void onUnload(List<Entity> entities) {
+        if (extended.isEmpty()) return;
+        long now = Bukkit.getCurrentTick();
+        for (Entity e : entities) {
+            if (!(e instanceof Item item)) continue;
+            Long deadline = extended.remove(item.getUniqueId());
+            if (deadline != null) {
+                item.getPersistentDataContainer().set(remainKey, PersistentDataType.LONG, Math.max(1, deadline - now));
+            }
+        }
     }
 
     private void tickExtended() {
-        Iterator<Item> it = extended.values().iterator();
+        if (extended.isEmpty()) return;
+        long now = Bukkit.getCurrentTick();
+        int maxRate = 0;
+        for (World w : Bukkit.getWorlds()) maxRate = Math.max(maxRate, config.getDespawnRate(w));
+        Iterator<Map.Entry<UUID, Long>> it = extended.entrySet().iterator();
         while (it.hasNext()) {
-            Item item = it.next();
-            // 區塊卸載或已被撿起；區塊重新載入時會再加回來
-            if (!item.isValid()) {
+            Map.Entry<UUID, Long> e = it.next();
+            long remain = e.getValue() - now;
+            // 還遠：不碰實體
+            if (remain > maxRate) continue;
+            Entity entity = Bukkit.getEntity(e.getKey());
+            // 已被撿起或已卸載（卸載時已寫回 PDC）
+            if (!(entity instanceof Item item) || !item.isValid()) {
                 it.remove();
                 continue;
             }
-            PersistentDataContainer pdc = item.getPersistentDataContainer();
-            if (!pdc.has(remainKey, PersistentDataType.LONG)) {
-                it.remove();
-                continue;
-            }
-            long remain = remainingOf(item) - TASK_PERIOD;
             int rate = config.getDespawnRate(item.getWorld());
             if (remain <= rate) {
-                pdc.remove(remainKey);
+                item.getPersistentDataContainer().remove(remainKey);
                 handToVanilla(item, Math.max(remain, 1), rate);
                 it.remove();
-            } else {
-                pdc.set(remainKey, PersistentDataType.LONG, remain);
             }
         }
     }

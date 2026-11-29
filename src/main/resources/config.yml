@@ -3,10 +3,9 @@
 # ==============================
 
 # 設定檔版本，請勿修改
-config-version: 1
+config-version: 2
 
-# 訊息前綴（& 色碼）
-prefix: "&8[&eDropTimer&8] &r"
+# 顯示文字（含訊息前綴）都在 messages.yml
 
 # 全域消失時間：秒、分:秒 或 never（永不消失）
 # 例："90"、"1:30"、"5:00"、never
@@ -27,6 +26,9 @@ chat-input:
   # 輸入這個字取消並返回介面
   cancel-word: "取消"
 
-# 版本檢查（只提示，不會自動下載）
+# 版本檢查（只提示，不會自動下載）；結果快取 10 分鐘，不會定時輪詢
 update-checker:
-  enabled: true
+  # 伺服器啟動時在後台檢查一次（也是 /dt version 是否連線的開關）
+  check-on-startup: true
+  # 有新版本時，具備 droptimer.version 權限的玩家登入 3 秒後收到提醒
+  notify-on-join: true

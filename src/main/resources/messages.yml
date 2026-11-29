@@ -1,0 +1,248 @@
+# ==============================
+#  DropTimer 訊息檔
+#  顏色碼用 &，變數格式 {name}
+#  缺少的項目會在啟動與 /dt reload 時自動補齊
+# ==============================
+
+# 訊息前綴
+prefix: "&8[&eDropTimer&8] &r"
+
+command:
+  unknown: "&c未知的子指令，輸入 &f/dt help &c查看說明"
+  no-permission: "&c你沒有權限使用這個指令"
+  player-only: "&c只有玩家可以使用"
+  format-error: "&c時間格式錯誤，請用 秒 或 分:秒，例如 90 或 1:30（最長 99:59）"
+  reloaded: "&a已重新讀取設定，已重新計時 &f{count} &a個掉落物"
+  never-warning: "&e注意：永不消失的掉落物會一直留在地上，數量多時可能造成卡頓"
+  scope-global: " &8（跟隨全域）"
+  scope-world: " &8（世界設定）"
+
+status:
+  header: "&8&m          &r &eDropTimer &fv{version} &8&m          "
+  author: "&7作者：&fClre20"
+  world: "&7目前世界 &f{world}&7：&f{time}{scope}"
+  global: "&7全域：&f{time}"
+  help-hint: "&7輸入 &f/dt help &7查看指令"
+
+help:
+  header: "&8&m          &r &eDropTimer 指令 &8&m          "
+  status: "&e/dt &7- 版本與目前設定"
+  info: "&e/dt info &7- 列出所有設定"
+  set: "&e/dt set <時間> &7- 設定全域（default = 原版 5:00）"
+  world: "&e/dt world <世界> &7- 查看世界設定"
+  world-set: "&e/dt world <世界> set <時間> &7- 設定世界（default = 跟隨全域）"
+  item: "&e/dt item &7- 開啟物品規則介面"
+  item-add: "&e/dt item add <時間> &7- 以主手物品新增規則"
+  reload: "&e/dt reload &7- 重新讀取設定"
+  version: "&e/dt version &7- 查看版本並檢查更新"
+  time-format: "&7時間格式：&f90&7、&f1:30&7（最長 99:59）或 &fnever&7（永不消失）"
+
+info:
+  header: "&8&m          &r &eDropTimer 設定 &8&m          "
+  global: "&7全域：&f{time}"
+  worlds: "&7世界："
+  world-follow: "&8 - &f{world}&7：&7{time} &8（跟隨全域）{loaded}"
+  world-set: "&8 - &f{world}&7：&f{time}{loaded}"
+  not-loaded: " &8（未載入）"
+  rules: "&7物品規則：&f{count} &7條（/dt item 查看）"
+  rules-none: "&7物品規則：&f0 &7條"
+  extended: "&7超過原版時間、由插件倒數中的掉落物：&f{count} &7個"
+
+usage:
+  set: "&c用法：/dt set <時間>"
+  world: "&c用法：/dt world <世界> [set <時間>]"
+  world-set: "&c用法：/dt world <世界> set <時間>"
+  item: "&c用法：/dt item 或 /dt item add <時間>"
+
+set:
+  done: "&a全域掉落物消失時間已設為 &f{time} &a（原版 5:00），已重新計時 &f{count} &a個掉落物"
+
+world:
+  not-found: "&c找不到世界：{world}"
+  show: "&f{world} &7的掉落物消失時間：&f{time}{scope}"
+  follow: "&f{world} &a已改為跟隨全域（&f{time}&a），已重新計時 &f{count} &a個掉落物"
+  set: "&f{world} &a的掉落物消失時間已設為 &f{time}&a，已重新計時 &f{count} &a個掉落物"
+
+item:
+  hand-empty: "&c請把物品拿在主手"
+  added: "&a已新增規則 #{id}（完整 NBT、{time}），已重新計時 &f{count} &a個掉落物"
+  updated: "&a已更新規則 #{id}（完整 NBT、{time}），已重新計時 &f{count} &a個掉落物"
+
+time:
+  never: "永不消失"
+
+input:
+  hint: "&7請在聊天室輸入，輸入「&f{cancel}&7」返回介面（{seconds} 秒後逾時）"
+  timeout: "&c輸入逾時，已取消"
+
+gui:
+  match-exact: "完整 NBT"
+  match-type: "只比種類"
+  all-worlds: "所有世界"
+  world-separator: "、"
+  # 規則資訊（列表與編輯畫面共用）
+  rule-info:
+    - "&8────────────"
+    - "&7消失時間：&f{time}"
+    - "&7比對方式：&f{match}"
+    - "&7範圍：&f{worlds}"
+    - "&7優先順序：&f第 {index} / {total} 條"
+  list:
+    title: "&8掉落物規則"
+    prev:
+      name: "&e上一頁"
+      lore:
+        - "&7第 {page} 頁"
+    next:
+      name: "&e下一頁"
+      lore:
+        - "&7第 {page} 頁"
+    info:
+      name: "&e新增規則"
+      lore:
+        - "&7點擊下方&f背包裡的物品&7新增規則"
+        - "&7會複製一份，背包裡的物品不會被拿走"
+        - ""
+        - "&7共 &f{count} &7條規則"
+        - "&7完整 NBT 規則優先於只比種類"
+        - "&7同類型則越前面越優先"
+    close: "&c關閉"
+    rule-hint:
+      - "&e點擊編輯"
+    same-item: "&e已有相同物品的規則，已開啟該規則"
+  edit:
+    title-new: "&8新增規則"
+    title: "&8編輯規則 #{id}"
+    item-lore:
+      - "&7這是實際用來比對的物品"
+    time:
+      name: "&e消失時間：&f{time}"
+      lore:
+        - "&7點擊在聊天室輸入"
+        - "&7格式：&f90&7、&f1:30&7 或 &fnever"
+      prompt: "&e請輸入消失時間（&f90&e、&f1:30&e 或 &fnever&e）"
+      invalid: "&c時間格式錯誤，請用 秒 或 分:秒，例如 90 或 1:30（最長 99:59），或 never"
+    match-exact:
+      name: "&e比對方式：&f完整 NBT"
+      lore:
+        - "&a▶ 完整 NBT"
+        - "&7  只比種類"
+        - ""
+        - "&7名稱、附魔、Lore、耐久都要相同"
+        - "&7有耐久的工具用過一次就不算同一個"
+        - ""
+        - "&e點擊切換"
+    match-type:
+      name: "&e比對方式：&f只比種類"
+      lore:
+        - "&7  完整 NBT"
+        - "&a▶ 只比種類"
+        - ""
+        - "&7同種類物品都算"
+        - ""
+        - "&e點擊切換"
+    worlds:
+      name-all: "&e範圍：&f所有世界"
+      name: "&e範圍：&f{count} 個世界"
+      all: "&f所有世界"
+      entry: "&f- {world}"
+      hint:
+        - ""
+        - "&e點擊選擇世界"
+    up:
+      name: "&e優先順序：往前"
+      lore:
+        - "&7目前：&f第 {index} / {total} 條"
+        - "&e點擊往前一格"
+      name-disabled: "&7優先順序：往前"
+      lore-disabled:
+        - "&7目前：&f第 {index} / {total} 條"
+        - "&7已經是第一條"
+    down:
+      name: "&e優先順序：往後"
+      lore:
+        - "&7目前：&f第 {index} / {total} 條"
+        - "&e點擊往後一格"
+      name-disabled: "&7優先順序：往後"
+      lore-disabled:
+        - "&7目前：&f第 {index} / {total} 條"
+        - "&7已經是最後一條"
+    cancel:
+      name: "&c取消"
+      lore:
+        - "&7不儲存，返回列表"
+    delete:
+      name: "&c刪除規則"
+      lore:
+        - "&7需要點兩次"
+    delete-confirm:
+      name: "&4再點一次確認刪除"
+      lore:
+        - "&7刪除後無法復原"
+    save:
+      name: "&a儲存"
+      lore:
+        - "&7儲存後，受影響的掉落物會重新計時"
+    deleted: "&a已刪除規則 #{id}，已重新計時 &f{count} &a個掉落物"
+    gone: "&c這條規則已經被刪除（可能是其他人或 /dt reload），未儲存"
+    saved: "&a規則 #{id} 已儲存（{time}），已重新計時 &f{count} &a個掉落物"
+  worlds:
+    title: "&8選擇世界"
+    all:
+      name: "&e所有世界"
+      lore-on:
+        - "&a✔ 目前套用到所有世界"
+        - "&7（全部不勾 = 所有世界）"
+      lore-off:
+        - "&7點擊改回所有世界"
+        - "&7（全部不勾 = 所有世界）"
+    not-loaded: "&8（目前未載入）"
+    world:
+      name-on: "&a{world}"
+      name-off: "&f{world}"
+      lore-on:
+        - "&a✔ 已勾選"
+        - "&e點擊切換"
+      lore-off:
+        - "&7未勾選"
+        - "&e點擊切換"
+    back:
+      name: "&e返回"
+      lore:
+        - "&7回到規則設定"
+
+version:
+  current: "&7目前版本 &f{current}"
+  checking: "&7正在檢查更新…"
+  disabled: "&7版本檢查已關閉（config 的 update-checker.check-on-startup）"
+  newer: "&e有新版本 &f{latest}&e（目前 {current}）：&f{url}"
+  latest: "&a目前為最新版本"
+  dev: "&7目前版本 {current} 比 GitHub 的 {latest} 新（開發版）"
+  none: "&7GitHub 尚無發布版本"
+  failed: "&7無法檢查更新"
+  join-notify: "&e有新版本 &f{latest}&e（目前 {current}），下載：&f{url}"
+
+# 後台訊息
+console:
+  enabled: "DropTimer 已啟用，全域消失時間 {time}，物品規則 {rules} 條"
+  update-newer: "有新版本 {latest}（目前 {current}）：{url}"
+  update-latest: "目前為最新版本（{current}）"
+  update-dev: "目前版本 {current} 比 GitHub 的 {latest} 新（開發版）"
+  update-none: "GitHub 尚無發布版本"
+  update-failed: "無法檢查更新"
+  config-broken: "config.yml 格式錯誤，暫時使用預設值：{reason}"
+  config-backup: "原檔已備份為 {file}，修正後可改回 config.yml 再 /dt reload"
+  config-upgraded: "config.yml 已從版本 {from} 更新到 {to}，舊檔備份為 config.yml.bak"
+  config-upgrade-failed: "config.yml 自動更新失敗"
+  config-save-failed: "無法儲存 config.yml：{reason}"
+  despawn-time-invalid: "despawn-time 格式錯誤：{value}，改用 5:00"
+  world-time-invalid: "worlds.{world} 格式錯誤：{value}，已略過"
+  spigot-rate-failed: "無法讀取 spigot.yml 的 item-despawn-rate，使用 6000"
+  alt-despawn-rate: "偵測到 Paper 的 alt-item-despawn-rate 已開啟（{files}），它指定的物品會和 DropTimer 的設定衝突"
+  item-age-fallback: "無法直接設定掉落物年齡，改用 setTicksLived（剛掉出的物品合併會比原版少）：{reason}"
+  items-folder-failed: "無法讀取 items 資料夾：{reason}"
+  items-broken: "{file} 格式錯誤，無法讀取物品規則：{reason}"
+  items-backup: "{file} 已備份為 {backup}，修正後可改回原檔名再 /dt reload"
+  items-duplicate-id: "{file} 的規則 #{id} 與其他檔案重複，已略過"
+  items-rule-failed: "{file} 有一條規則讀取失敗，已略過：{preview}"
+  items-save-failed: "無法儲存 {file}"

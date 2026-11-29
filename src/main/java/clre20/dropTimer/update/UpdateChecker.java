@@ -1,91 +1,141 @@
 package clre20.dropTimer.update;
 
 import clre20.dropTimer.DropTimer;
+import clre20.dropTimer.command.DtCommand;
+import clre20.dropTimer.util.Msg;
+import org.bukkit.Bukkit;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerJoinEvent;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.time.Duration;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 /**
- * 檢查 GitHub 最新 Release，只提示不下載。結果快取 10 分鐘。
+ * 檢查 GitHub 最新 Release，只提示不下載。
+ * 讀 github.com 的轉址（不走 api.github.com，不受每小時 60 次限制）；結果快取 10 分鐘、不定時輪詢。
+ * 有新版本時，具備 droptimer.version 的玩家登入 3 秒後收到提醒（有 HttpHub 時由 HttpHub 統一提醒）。
  */
-public final class UpdateChecker {
+public final class UpdateChecker implements Listener {
 
-    public enum State { UNKNOWN, LATEST, OUTDATED, FAILED }
+    public enum State { NEW, LATEST, DEV, NONE, FAILED }
 
-    private static final String API = "https://api.github.com/repos/clre20/DropTimer/releases/latest";
+    public record Result(State state, String current, String latest) {
+    }
+
+    public static final String REPO = "clre20/DropTimer";
+    public static final String URL = "https://github.com/" + REPO + "/releases";
     private static final long CACHE_MS = 10 * 60 * 1000L;
-    private static final Pattern TAG = Pattern.compile("\"tag_name\"\\s*:\\s*\"([^\"]+)\"");
+    private static final long FAIL_CACHE_MS = 60 * 1000L;
 
     private final DropTimer plugin;
     private final String current;
-    private final AtomicBoolean running = new AtomicBoolean();
-    private volatile State state = State.UNKNOWN;
-    private volatile String latest;
-    private volatile long checkedAt;
+    private CompletableFuture<Result> cached;
+    private long cachedAt;
+    private long ttl = CACHE_MS;
 
     public UpdateChecker(DropTimer plugin) {
         this.plugin = plugin;
         this.current = plugin.getPluginMeta().getVersion();
     }
 
-    /** 快取過期才會真的去查；log = 查完有新版時寫到主控台 */
-    public void checkAsync(boolean log) {
-        if (!plugin.config().isUpdateCheckerEnabled()) return;
-        if (System.currentTimeMillis() - checkedAt < CACHE_MS && state != State.UNKNOWN) return;
-        if (!running.compareAndSet(false, true)) return;
+    /** 檢查結果（快取有效或正在查時直接用）；完成回呼在背景執行緒。 */
+    public synchronized CompletableFuture<Result> check() {
+        long now = System.currentTimeMillis();
+        if (cached != null && (!cached.isDone() || now - cachedAt < ttl)) {
+            return cached;
+        }
+        cachedAt = now;
+        cached = UpdateLookup.latest(REPO, "DropTimer/" + current).handle((latest, err) -> {
+            Result r;
+            if (err != null) {
+                r = new Result(State.FAILED, current, null);
+            } else if (latest == null) {
+                r = new Result(State.NONE, current, null);
+            } else {
+                int cmp = UpdateLookup.compare(latest, current);
+                r = new Result(cmp > 0 ? State.NEW : cmp < 0 ? State.DEV : State.LATEST, current, latest);
+            }
+            synchronized (UpdateChecker.this) {
+                ttl = r.state() == State.FAILED ? FAIL_CACHE_MS : CACHE_MS;
+            }
+            return r;
+        });
+        return cached;
+    }
 
-        plugin.getServer().getAsyncScheduler().runNow(plugin, t -> {
-            try {
-                HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-                HttpRequest req = HttpRequest.newBuilder(URI.create(API))
-                        .timeout(Duration.ofSeconds(10))
-                        .header("Accept", "application/vnd.github+json")
-                        .header("User-Agent", "DropTimer/" + current)
-                        .GET().build();
-                HttpResponse<String> res = client.send(req, HttpResponse.BodyHandlers.ofString());
-                Matcher m = TAG.matcher(res.body());
-                if (res.statusCode() != 200 || !m.find()) {
-                    state = State.FAILED;
-                } else {
-                    latest = m.group(1).replaceFirst("^[vV]", "");
-                    state = compare(latest, current) > 0 ? State.OUTDATED : State.LATEST;
-                    if (log && state == State.OUTDATED) {
-                        plugin.getLogger().info("有新版本 " + latest + "（目前 " + current + "）：https://github.com/clre20/DropTimer/releases");
-                    }
-                }
-            } catch (Exception e) {
-                state = State.FAILED;
-            } finally {
-                checkedAt = System.currentTimeMillis();
-                running.set(false);
+    /** 啟動時在後台輸出結果。 */
+    public void logOnStartup() {
+        check().thenAccept(r -> {
+            if (plugin.isEnabled()) {
+                Bukkit.getScheduler().runTask(plugin, () -> plugin.getLogger().info(Msg.console("update-" + key(r), vars(r))));
             }
         });
     }
 
-    /** 比較版本號，a &gt; b 回傳正數 */
-    static int compare(String a, String b) {
-        String[] x = a.split("[^0-9]+"), y = b.split("[^0-9]+");
-        for (int i = 0; i < Math.max(x.length, y.length); i++) {
-            int p = i < x.length && !x[i].isEmpty() ? Integer.parseInt(x[i]) : 0;
-            int q = i < y.length && !y[i].isEmpty() ? Integer.parseInt(y[i]) : 0;
-            if (p != q) return Integer.compare(p, q);
+    /** /dt version */
+    public void reply(CommandSender to) {
+        Msg.say(to, "version.current", "version", current);
+        if (!plugin.config().isUpdateCheckEnabled()) {
+            Msg.say(to, "version.disabled");
+            return;
         }
-        return 0;
+        Msg.say(to, "version.checking");
+        UUID id = to instanceof Player p ? p.getUniqueId() : null;
+        check().thenAccept(r -> {
+            if (!plugin.isEnabled()) {
+                return;
+            }
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                CommandSender target = id == null ? Bukkit.getConsoleSender() : Bukkit.getPlayer(id);
+                if (target != null) {
+                    Msg.say(target, "version." + key(r), vars(r));
+                }
+            });
+        });
     }
 
-    public String statusLine() {
-        if (!plugin.config().isUpdateCheckerEnabled()) return "&7版本檢查已關閉";
-        return switch (state) {
-            case UNKNOWN -> "&7正在檢查更新…";
-            case LATEST -> "&a目前為最新版本";
-            case OUTDATED -> "&e有新版本 &f" + latest + "&e：&fgithub.com/clre20/DropTimer/releases";
-            case FAILED -> "&7無法檢查更新";
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoin(PlayerJoinEvent e) {
+        Player p = e.getPlayer();
+        // 有 HttpHub 時由 HttpHub 統一提醒（避免重複提醒與重複查詢）
+        if (!plugin.config().isUpdateNotifyOnJoin() || !p.hasPermission(DtCommand.P_VERSION)
+                || Bukkit.getPluginManager().isPluginEnabled("HttpHub")) {
+            return;
+        }
+        UUID id = p.getUniqueId();
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (Bukkit.getPlayer(id) == null) {
+                return;
+            }
+            check().thenAccept(r -> {
+                if (r.state() != State.NEW || !plugin.isEnabled()) {
+                    return;
+                }
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    Player again = Bukkit.getPlayer(id);
+                    if (again != null) {
+                        Msg.say(again, "version.join-notify", vars(r));
+                    }
+                });
+            });
+        }, 60L);
+    }
+
+    private static String key(Result r) {
+        return switch (r.state()) {
+            case NEW -> "newer";
+            case LATEST -> "latest";
+            case DEV -> "dev";
+            case NONE -> "none";
+            case FAILED -> "failed";
         };
+    }
+
+    private static Object[] vars(Result r) {
+        return new Object[]{"current", r.current(), "latest", r.latest() == null ? "-" : r.latest(), "url", URL};
     }
 }

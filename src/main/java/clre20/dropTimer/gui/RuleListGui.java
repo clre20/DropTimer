@@ -26,7 +26,7 @@ public final class RuleListGui extends Gui {
     private int page;
 
     public RuleListGui(DropTimer plugin, int page) {
-        super(54, "&8掉落物規則");
+        super(54, Msg.t("gui.list.title"));
         this.plugin = plugin;
         this.page = page;
     }
@@ -45,16 +45,10 @@ public final class RuleListGui extends Gui {
             set(i, display(all.get(start + i), start + i, all.size()));
         }
 
-        if (page > 0) set(PREV, icon(Material.ARROW, "&e上一頁", "&7第 " + page + " 頁"));
-        set(INFO, icon(Material.BOOK, "&e新增規則",
-                "&7點擊下方&f背包裡的物品&7新增規則",
-                "&7會複製一份，背包裡的物品不會被拿走",
-                "",
-                "&7共 &f" + all.size() + " &7條規則",
-                "&7完整 NBT 規則優先於只比種類",
-                "&7同類型則越前面越優先"));
-        set(CLOSE, icon(Material.BARRIER, "&c關閉"));
-        if (page < maxPage()) set(NEXT, icon(Material.ARROW, "&e下一頁", "&7第 " + (page + 2) + " 頁"));
+        if (page > 0) set(PREV, icon(Material.ARROW, Msg.t("gui.list.prev.name"), Msg.lines("gui.list.prev.lore", "page", page)));
+        set(INFO, icon(Material.BOOK, Msg.t("gui.list.info.name"), Msg.lines("gui.list.info.lore", "count", all.size())));
+        set(CLOSE, icon(Material.BARRIER, Msg.t("gui.list.close")));
+        if (page < maxPage()) set(NEXT, icon(Material.ARROW, Msg.t("gui.list.next.name"), Msg.lines("gui.list.next.lore", "page", page + 2)));
         fillEmpty(45, 54);
     }
 
@@ -66,7 +60,7 @@ public final class RuleListGui extends Gui {
         if (meta.lore() != null) lore.addAll(meta.lore());
         if (!lore.isEmpty()) lore.add(Component.empty());
         lore.addAll(Msg.lore(infoLines(r.seconds(), r.exact(), r.worlds(), index, total)));
-        lore.add(Msg.item("&e點擊編輯"));
+        lore.addAll(Msg.lore(Msg.lines("gui.list.rule-hint")));
         meta.lore(lore);
         item.setItemMeta(meta);
         return item;
@@ -74,11 +68,10 @@ public final class RuleListGui extends Gui {
 
     static List<String> infoLines(int seconds, boolean exact, Set<String> worlds, int index, int total) {
         List<String> l = new ArrayList<>();
-        l.add("&8────────────");
-        l.add("&7消失時間：&f" + TimeUtil.format(seconds));
-        l.add("&7比對方式：&f" + (exact ? "完整 NBT" : "只比種類"));
-        l.add("&7範圍：&f" + (worlds.isEmpty() ? "所有世界" : String.join("、", worlds)));
-        l.add("&7優先順序：&f第 " + (index + 1) + " / " + total + " 條");
+        l.addAll(Msg.lines("gui.rule-info", "time", TimeUtil.format(seconds),
+                "match", Msg.t(exact ? "gui.match-exact" : "gui.match-type"),
+                "worlds", worlds.isEmpty() ? Msg.t("gui.all-worlds") : String.join(Msg.t("gui.world-separator"), worlds),
+                "index", index + 1, "total", total));
         return l;
     }
 
@@ -103,7 +96,7 @@ public final class RuleListGui extends Gui {
     public void onBottomClick(Player player, ItemStack item) {
         Rule same = plugin.rules().findSameItem(item);
         if (same != null) {
-            Msg.send(player, "&e已有相同物品的規則，已開啟該規則");
+            Msg.say(player, "gui.list.same-item");
             int idx = plugin.rules().indexOf(same.id());
             new RuleEditGui(plugin, RuleDraft.of(same, idx), page).open(player);
             return;

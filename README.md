@@ -34,6 +34,8 @@ DropTimer 是一款專為 Paper 伺服器設計的掉落物消失時間控制插
   * 偵測到 Paper `alt-item-despawn-rate` 開啟時會在主控台提示可能衝突。
 * **設定檔保護**：
   * 設定檔版本更新時自動補上新設定並保留原有數值與註解，舊檔備份為 `config.yml.bak`。
+  * 所有顯示文字都在 `messages.yml`，缺少的項目會自動補齊。
+  * 物品規則除了 `items.yml`，也可以放在 `items/` 資料夾（可多層子資料夾分類）。
   * `config.yml` 或 `items.yml` 格式損壞時，會自動備份為 `.broken-時間` 檔案並以預設值繼續運作，避免資料被覆蓋。
 * **版本更新提示**：
   * 啟動時與輸入 `/dt` 時檢查 GitHub 最新版本，僅提示不自動下載。
@@ -52,7 +54,8 @@ DropTimer 是一款專為 Paper 伺服器設計的掉落物消失時間控制插
 | `/dt world <世界> set <時間>` | 設定該世界的消失時間（`default` = 改回跟隨全域） | 遊戲內 / 控制台 | `droptimer.world` | OP |
 | `/dt item` | 開啟物品規則介面 | 僅限玩家 | `droptimer.item` | OP |
 | `/dt item add <時間>` | 以主手物品（完整 NBT）快速新增規則；已有相同物品的規則則更新時間 | 僅限玩家 | `droptimer.item` | OP |
-| `/dt reload` | 重新載入設定檔與物品規則 | 遊戲內 / 控制台 | `droptimer.reload` | OP |
+| `/dt reload` | 重新載入設定檔、訊息與物品規則 | 遊戲內 / 控制台 | `droptimer.reload` | OP |
+| `/dt version` | 查看版本並檢查更新（有新版時登入 3 秒後提醒） | 遊戲內 / 控制台 | `droptimer.version` | OP |
 
 > `droptimer.*` 包含以上全部權限。使用任何 `/dt` 指令都需要 `droptimer.use`。
 >
@@ -158,7 +161,8 @@ The primary command for this plugin is `/dt`.
 | `/dt world <world> set <time>` | Set the despawn time of a world (`default` = follow the global setting) | In-game / Console | `droptimer.world` | OP |
 | `/dt item` | Open the item rules GUI | Player only | `droptimer.item` | OP |
 | `/dt item add <time>` | Quickly add a Full NBT rule for the item in your main hand; updates the time if a rule for the same item exists | Player only | `droptimer.item` | OP |
-| `/dt reload` | Reload configuration files and item rules | In-game / Console | `droptimer.reload` | OP |
+| `/dt reload` | Reload configuration, messages and item rules | In-game / Console | `droptimer.reload` | OP |
+| `/dt version` | Show the version and check for updates (players are reminded 3 seconds after joining) | In-game / Console | `droptimer.version` | OP |
 
 > `droptimer.*` grants all of the above. Every `/dt` command requires `droptimer.use`.
 >
@@ -202,7 +206,7 @@ Return to the global setting:
    * **Priority**: When an item matches multiple rules, Full NBT rules win first; among rules of the same mode, the one listed earlier wins.
 
 
-Item rules are stored in `plugins/DropTimer/items.yml`; editing them through the `/dt item` GUI is recommended.
+Item rules are stored in `plugins/DropTimer/items.yml` and any `.yml` file under `items/` (subfolders allowed); editing them through the `/dt item` GUI is recommended.
 
 ## Notes
 

@@ -1,5 +1,6 @@
 package clre20.dropTimer.gui;
 
+import clre20.dropTimer.util.Msg;
 import clre20.dropTimer.DropTimer;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -27,7 +28,7 @@ public final class WorldSelectGui extends Gui {
     }
 
     private WorldSelectGui(RuleEditGui back, RuleDraft draft, List<String> names) {
-        super(sizeFor(names.size()), "&8選擇世界");
+        super(sizeFor(names.size()), Msg.t("gui.worlds.title"));
         this.back = back;
         this.draft = draft;
         this.names = names;
@@ -50,9 +51,8 @@ public final class WorldSelectGui extends Gui {
     @Override
     protected void render() {
         boolean all = draft.worlds.isEmpty();
-        ItemStack allIcon = icon(Material.COMPASS, "&e所有世界",
-                all ? "&a✔ 目前套用到所有世界" : "&7點擊改回所有世界",
-                "&7（全部不勾 = 所有世界）");
+        ItemStack allIcon = icon(Material.COMPASS, Msg.t("gui.worlds.all.name"),
+                Msg.lines(all ? "gui.worlds.all.lore-on" : "gui.worlds.all.lore-off"));
         set(0, all ? glow(allIcon) : allIcon);
 
         for (int i = 0; i < names.size(); i++) {
@@ -65,14 +65,13 @@ public final class WorldSelectGui extends Gui {
                 default -> Material.GRASS_BLOCK;
             };
             List<String> lore = new ArrayList<>();
-            if (w == null) lore.add("&8（目前未載入）");
-            lore.add(on ? "&a✔ 已勾選" : "&7未勾選");
-            lore.add("&e點擊切換");
-            ItemStack it = icon(type, (on ? "&a" : "&f") + name, lore);
+            if (w == null) lore.add(Msg.t("gui.worlds.not-loaded"));
+            lore.addAll(Msg.lines(on ? "gui.worlds.world.lore-on" : "gui.worlds.world.lore-off"));
+            ItemStack it = icon(type, Msg.t(on ? "gui.worlds.world.name-on" : "gui.worlds.world.name-off", "world", name), lore);
             set(i + 1, on ? glow(it) : it);
         }
 
-        set(backSlot, icon(Material.ARROW, "&e返回", "&7回到規則設定"));
+        set(backSlot, icon(Material.ARROW, Msg.t("gui.worlds.back.name"), Msg.lines("gui.worlds.back.lore")));
         fillEmpty(getInventory().getSize() - 9, getInventory().getSize());
     }
 

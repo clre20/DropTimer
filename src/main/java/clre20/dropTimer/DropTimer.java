@@ -1,5 +1,6 @@
 package clre20.dropTimer;
 
+import clre20.dropTimer.util.Msg;
 import clre20.dropTimer.command.DtCommand;
 import clre20.dropTimer.config.ConfigManager;
 import clre20.dropTimer.despawn.DespawnService;
@@ -31,10 +32,11 @@ public final class DropTimer extends JavaPlugin {
     @Override
     public void onEnable() {
         if (!isPaper()) {
-            getLogger().severe("DropTimer 只支援 Paper 核心（1.21.11、26.1～26.3），目前的核心不是 Paper，插件已停用");
+            getLogger().severe("DropTimer requires Paper (1.21.11, 26.1-26.3); this server is not Paper, the plugin is disabled.");
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
+        Msg.load(this);
         config = new ConfigManager(this);
         rules = new RuleManager(this);
         config.load();
@@ -47,6 +49,7 @@ public final class DropTimer extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new ItemListener(despawn), this);
         getServer().getPluginManager().registerEvents(new GuiListener(), this);
         getServer().getPluginManager().registerEvents(chatInput, this);
+        getServer().getPluginManager().registerEvents(updater, this);
 
         PluginCommand cmd = getCommand("dt");
         if (cmd != null) {
@@ -60,13 +63,15 @@ public final class DropTimer extends JavaPlugin {
         Bukkit.getScheduler().runTask(this, () -> despawn.applyAll());
 
         warnAltDespawnRate();
+        // 有 HttpHub 時交給它集中檢查（它會讀 config 的 update-checker 開關）
         if (getServer().getPluginManager().isPluginEnabled("HttpHub") && clre20.httpHub.api.HttpHubAPI.isAvailable()) {
-            clre20.httpHub.api.HttpHubAPI.registerUpdateCheck(this, "clre20/DropTimer", getPluginMeta().getVersion(), "droptimer.admin", null);
-        } else {
-            updater.checkAsync(true);
+            clre20.httpHub.api.HttpHubAPI.registerUpdateCheck(this, UpdateChecker.REPO, getPluginMeta().getVersion(),
+                    clre20.dropTimer.command.DtCommand.P_VERSION, null);
+        } else if (config.isUpdateCheckEnabled()) {
+            updater.logOnStartup();
         }
-        getLogger().info("DropTimer 已啟用，全域消失時間 " + clre20.dropTimer.util.TimeUtil.format(config.getGlobalSeconds())
-                + "，物品規則 " + rules.all().size() + " 條");
+        getLogger().info(Msg.console("enabled", "time", clre20.dropTimer.util.TimeUtil.format(config.getGlobalSeconds()),
+                "rules", rules.all().size()));
     }
 
     @Override
@@ -90,6 +95,7 @@ public final class DropTimer extends JavaPlugin {
     }
 
     public void reloadAll() {
+        Msg.load(this);
         config.load();
         rules.load();
         warnAltDespawnRate();
@@ -106,8 +112,7 @@ public final class DropTimer extends JavaPlugin {
             if (altEnabled(f)) where.add(w.getName() + "/paper-world.yml");
         }
         if (!where.isEmpty()) {
-            getLogger().warning("偵測到 Paper 的 alt-item-despawn-rate 已開啟（" + String.join("、", where)
-                    + "），它指定的物品會和 DropTimer 的設定衝突");
+            getLogger().warning(Msg.console("alt-despawn-rate", "files", String.join("、", where)));
         }
     }
 

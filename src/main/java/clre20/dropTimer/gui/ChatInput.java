@@ -44,13 +44,13 @@ public final class ChatInput implements Listener {
         int timeout = plugin.config().getChatTimeout();
         String cancel = plugin.config().getCancelWord();
         Msg.send(player, prompt);
-        Msg.send(player, "&7請在聊天室輸入，輸入「&f" + cancel + "&7」返回介面（" + timeout + " 秒後逾時）");
+        Msg.say(player, "input.hint", "cancel", cancel, "seconds", timeout);
 
         UUID id = player.getUniqueId();
         BukkitTask task = Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (pending.remove(id) != null) {
                 Player p = Bukkit.getPlayer(id);
-                if (p != null) Msg.send(p, "&c輸入逾時，已取消");
+                if (p != null) Msg.say(p, "input.timeout");
             }
         }, timeout * 20L);
         pending.put(id, new Pending(onInput, onCancel, task));

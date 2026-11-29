@@ -26,7 +26,7 @@ public final class RuleEditGui extends Gui {
     private final int listPage;
 
     RuleEditGui(DropTimer plugin, RuleDraft draft, int listPage) {
-        super(27, draft.isNew() ? "&8新增規則" : "&8編輯規則 #" + draft.id);
+        super(27, draft.isNew() ? Msg.t("gui.edit.title-new") : Msg.t("gui.edit.title", "id", draft.id));
         this.plugin = plugin;
         this.draft = draft;
         this.listPage = listPage;
@@ -48,51 +48,44 @@ public final class RuleEditGui extends Gui {
         if (meta.lore() != null) lore.addAll(meta.lore());
         if (!lore.isEmpty()) lore.add(Component.empty());
         lore.addAll(Msg.lore(RuleListGui.infoLines(draft.seconds, draft.exact, draft.worlds, draft.index, total())));
-        lore.add(Msg.item("&7這是實際用來比對的物品"));
+        lore.addAll(Msg.lore(Msg.lines("gui.edit.item-lore")));
         meta.lore(lore);
         shown.setItemMeta(meta);
         set(ITEM, shown);
 
-        set(TIME, icon(Material.CLOCK, "&e消失時間：&f" + TimeUtil.format(draft.seconds),
-                "&7點擊在聊天室輸入",
-                "&7格式：&f90&7、&f1:30&7 或 &fnever"));
+        set(TIME, icon(Material.CLOCK, Msg.t("gui.edit.time.name", "time", TimeUtil.format(draft.seconds)),
+                Msg.lines("gui.edit.time.lore")));
 
         set(MATCH, draft.exact
-                ? icon(Material.NAME_TAG, "&e比對方式：&f完整 NBT",
-                "&a▶ 完整 NBT", "&7  只比種類", "",
-                "&7名稱、附魔、Lore、耐久都要相同",
-                "&7有耐久的工具用過一次就不算同一個", "", "&e點擊切換")
-                : icon(Material.PAPER, "&e比對方式：&f只比種類",
-                "&7  完整 NBT", "&a▶ 只比種類", "",
-                "&7同種類物品都算", "", "&e點擊切換"));
+                ? icon(Material.NAME_TAG, Msg.t("gui.edit.match-exact.name"), Msg.lines("gui.edit.match-exact.lore"))
+                : icon(Material.PAPER, Msg.t("gui.edit.match-type.name"), Msg.lines("gui.edit.match-type.lore")));
 
-        set(WORLDS, icon(Material.COMPASS, "&e範圍：&f" + (draft.worlds.isEmpty() ? "所有世界" : draft.worlds.size() + " 個世界"),
-                worldLore()));
+        set(WORLDS, icon(Material.COMPASS, draft.worlds.isEmpty() ? Msg.t("gui.edit.worlds.name-all")
+                        : Msg.t("gui.edit.worlds.name", "count", draft.worlds.size()), worldLore()));
 
-        String pos = "&7目前：&f第 " + (draft.index + 1) + " / " + total() + " 條";
+        Object[] pos = {"index", draft.index + 1, "total", total()};
         set(UP, draft.index > 0
-                ? icon(Material.LIME_DYE, "&e優先順序：往前", pos, "&e點擊往前一格")
-                : icon(Material.GRAY_DYE, "&7優先順序：往前", pos, "&7已經是第一條"));
+                ? icon(Material.LIME_DYE, Msg.t("gui.edit.up.name"), Msg.lines("gui.edit.up.lore", pos))
+                : icon(Material.GRAY_DYE, Msg.t("gui.edit.up.name-disabled"), Msg.lines("gui.edit.up.lore-disabled", pos)));
         set(DOWN, draft.index < total() - 1
-                ? icon(Material.ORANGE_DYE, "&e優先順序：往後", pos, "&e點擊往後一格")
-                : icon(Material.GRAY_DYE, "&7優先順序：往後", pos, "&7已經是最後一條"));
+                ? icon(Material.ORANGE_DYE, Msg.t("gui.edit.down.name"), Msg.lines("gui.edit.down.lore", pos))
+                : icon(Material.GRAY_DYE, Msg.t("gui.edit.down.name-disabled"), Msg.lines("gui.edit.down.lore-disabled", pos)));
 
-        set(CANCEL, icon(Material.BARRIER, "&c取消", "&7不儲存，返回列表"));
+        set(CANCEL, icon(Material.BARRIER, Msg.t("gui.edit.cancel.name"), Msg.lines("gui.edit.cancel.lore")));
         if (!draft.isNew()) {
             set(DELETE, draft.deleteArmed
-                    ? glow(icon(Material.LAVA_BUCKET, "&4再點一次確認刪除", "&7刪除後無法復原"))
-                    : icon(Material.LAVA_BUCKET, "&c刪除規則", "&7需要點兩次"));
+                    ? glow(icon(Material.LAVA_BUCKET, Msg.t("gui.edit.delete-confirm.name"), Msg.lines("gui.edit.delete-confirm.lore")))
+                    : icon(Material.LAVA_BUCKET, Msg.t("gui.edit.delete.name"), Msg.lines("gui.edit.delete.lore")));
         }
-        set(SAVE, icon(Material.LIME_CONCRETE, "&a儲存", "&7儲存後，受影響的掉落物會重新計時"));
+        set(SAVE, icon(Material.LIME_CONCRETE, Msg.t("gui.edit.save.name"), Msg.lines("gui.edit.save.lore")));
         fillEmpty(0, 27);
     }
 
     private List<String> worldLore() {
         List<String> l = new ArrayList<>();
-        if (draft.worlds.isEmpty()) l.add("&f所有世界");
-        else for (String w : draft.worlds) l.add("&f- " + w);
-        l.add("");
-        l.add("&e點擊選擇世界");
+        if (draft.worlds.isEmpty()) l.add(Msg.t("gui.edit.worlds.all"));
+        else for (String w : draft.worlds) l.add(Msg.t("gui.edit.worlds.entry", "world", w));
+        l.addAll(Msg.lines("gui.edit.worlds.hint"));
         return l;
     }
 
@@ -124,14 +117,14 @@ public final class RuleEditGui extends Gui {
     }
 
     private void askTime(Player player) {
-        plugin.chatInput().ask(player, "&e請輸入消失時間（&f90&e、&f1:30&e 或 &fnever&e）",
+        plugin.chatInput().ask(player, Msg.t("gui.edit.time.prompt"),
                 text -> {
                     Integer v = TimeUtil.parse(text, true);
                     if (v == null) {
-                        Msg.send(player, "&c時間格式錯誤，請用 秒 或 分:秒，例如 90 或 1:30（最長 99:59），或 never");
+                        Msg.say(player, "gui.edit.time.invalid");
                     } else {
                         draft.seconds = v;
-                        if (v == TimeUtil.NEVER) Msg.send(player, "&e注意：永不消失的掉落物會一直留在地上，數量多時可能造成卡頓");
+                        if (v == TimeUtil.NEVER) Msg.say(player, "command.never-warning");
                     }
                     open(player);
                 },
@@ -147,21 +140,21 @@ public final class RuleEditGui extends Gui {
         }
         plugin.rules().remove(draft.id);
         int n = plugin.despawn().applyAll();
-        Msg.send(player, "&a已刪除規則 #" + draft.id + "，已重新計時 &f" + n + " &a個掉落物");
+        Msg.say(player, "gui.edit.deleted", "id", draft.id, "count", n);
         new RuleListGui(plugin, listPage).open(player);
     }
 
     private void save(Player player) {
         int id = draft.isNew() ? plugin.rules().nextId() : draft.id;
         if (!draft.isNew() && plugin.rules().get(id) == null) {
-            Msg.send(player, "&c這條規則已經被刪除（可能是其他人或 /dt reload），未儲存");
+            Msg.say(player, "gui.edit.gone");
             new RuleListGui(plugin, listPage).open(player);
             return;
         }
         Rule rule = new Rule(id, draft.item, draft.seconds, draft.exact, draft.worlds);
         plugin.rules().put(rule, draft.index);
         int n = plugin.despawn().applyAll();
-        Msg.send(player, "&a規則 #" + id + " 已儲存（" + TimeUtil.format(rule.seconds()) + "），已重新計時 &f" + n + " &a個掉落物");
+        Msg.say(player, "gui.edit.saved", "id", id, "time", TimeUtil.format(rule.seconds()), "count", n);
         new RuleListGui(plugin, draft.index / 45).open(player);
     }
 }

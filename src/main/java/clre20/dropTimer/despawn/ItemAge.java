@@ -39,7 +39,7 @@ public final class ItemAge {
                 return;
             } catch (Throwable t) {
                 failed = true;
-                Logger.getLogger("DropTimer").warning("無法直接設定掉落物年齡，改用 setTicksLived（剛掉出的物品合併會比原版少）：" + t);
+                Logger.getLogger("DropTimer").warning(clre20.dropTimer.util.Msg.console("item-age-fallback", "reason", t));
             }
         }
         item.setTicksLived(Math.max(1, value));

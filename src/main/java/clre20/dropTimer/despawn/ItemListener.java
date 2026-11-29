@@ -21,4 +21,10 @@ public final class ItemListener implements Listener {
     public void onAdd(EntityAddToWorldEvent event) {
         if (event.getEntity() instanceof Item item) service.apply(item);
     }
+
+    /** 區塊卸載前把倒數中掉落物的剩餘時間寫回 PDC。 */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onUnload(org.bukkit.event.world.EntitiesUnloadEvent event) {
+        service.onUnload(event.getEntities());
+    }
 }

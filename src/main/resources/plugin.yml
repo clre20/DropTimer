@@ -1,7 +1,7 @@
 name: DropTimer
 description: '${project.description}'
 prefix: DropTimer
-version: '${version}'
+version: '${project.version}'
 
 main: clre20.dropTimer.DropTimer
 api-version: '1.21.11'
@@ -15,7 +15,6 @@ commands:
     description: DropTimer 掉落物消失時間設定
     usage: /dt help
     permission: droptimer.use
-    permission-message: 你沒有權限使用這個指令
 
 permissions:
   droptimer.*:
@@ -27,6 +26,7 @@ permissions:
       droptimer.world: true
       droptimer.item: true
       droptimer.reload: true
+      droptimer.version: true
   droptimer.use:
     description: 查看版本、說明與目前設定
     default: op
@@ -41,6 +41,9 @@ permissions:
     default: op
   droptimer.reload:
     description: 重新讀取設定
+    default: op
+  droptimer.version:
+    description: /dt version 與登入時的新版本提醒
     default: op
 
 softdepend: [ HttpHub ]
