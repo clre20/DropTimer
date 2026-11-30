@@ -1,6 +1,6 @@
 # DropTimer
 
-DropTimer 是一款專為 Paper 伺服器設計的掉落物消失時間控制插件。可以用指令設定全伺服器、個別世界的掉落物消失時間，也能透過遊戲內介面替特定物品（支援完整 NBT 比對）設定專屬時間，從幾秒到 99 分 59 秒，或是永不消失。設定變更後會立即套用到地上已存在的掉落物，不需重啟伺服器。
+DropTimer 是 Paper 伺服器（1.21.11 ～ 26.x）用的掉落物消失時間控制插件。可以用指令設定全伺服器、個別世界的掉落物消失時間，也能透過遊戲內介面替特定物品（支援完整 NBT 比對）設定專屬時間，從幾秒到 99 分 59 秒，或是永不消失。設定變更後會立即套用到地上已存在的掉落物，不需重啟伺服器。
 
 
 > **版本檢查提示**：若伺服器有安裝 [HttpHub](https://github.com/clre20/HttpHub)，本插件自動由 HttpHub 集中處理版本檢查與管理員登入通知，避免各插件自開連線與背景執行緒。
@@ -38,7 +38,8 @@ DropTimer 是一款專為 Paper 伺服器設計的掉落物消失時間控制插
   * 物品規則除了 `items.yml`，也可以放在 `items/` 資料夾（可多層子資料夾分類）。
   * `config.yml` 或 `items.yml` 格式損壞時，會自動備份為 `.broken-時間` 檔案並以預設值繼續運作，避免資料被覆蓋。
 * **版本更新提示**：
-  * 啟動時與輸入 `/dt` 時檢查 GitHub 最新版本，僅提示不自動下載。
+  * 啟動時與輸入 `/dt` 時檢查 GitHub 最新版本，只提示、不自動下載；結果快取 10 分鐘，不定時輪詢。
+  * 有新版本時，管理員登入 3 秒後收到提醒。
 
 ## 指令與權限
 
@@ -98,6 +99,17 @@ DropTimer 是一款專為 Paper 伺服器設計的掉落物消失時間控制插
    * **範圍**：選擇規則套用的世界，全部不勾即為所有世界。
    * **優先順序**：同一個掉落物同時符合多條規則時，完整 NBT 規則優先，同類型則排越前面越優先。
 
+## 設定檔
+
+| 項目 | 說明 | 預設 |
+| :--- | :--- | :--- |
+| `despawn-time` | 全域消失時間：秒、`分:秒` 或 `never` | `"5:00"` |
+| `worlds` | 個別世界的消失時間（沒列出的世界跟隨全域） | `{}` |
+| `chat-input.timeout`／`cancel-word` | 聊天室輸入的逾時秒數／取消用的字 | `60`／`取消` |
+| `update-checker.check-on-startup` | 啟動時在背景檢查更新（也是 `/dt version` 是否連線的開關） | `true` |
+| `update-checker.notify-on-join` | 有新版本時，具備 `droptimer.version` 的玩家登入 3 秒後收到提醒 | `true` |
+
+物品規則存在 `plugins/DropTimer/items.yml` 與 `items/` 資料夾內的 `.yml`（可用子資料夾分類），建議用 `/dt item` 介面編輯。
 
 ## 注意事項
 
@@ -106,13 +118,13 @@ DropTimer 是一款專為 Paper 伺服器設計的掉落物消失時間控制插
 * 永不消失、以及超過原版時間正在由插件倒數的掉落物，不會與相同掉落物合併（原版限制），交回原版後即可正常合併。
 * 移除插件前，請先執行 `/dt set default` 並刪除設為 `never` 的世界設定與物品規則，否則正在由插件倒數的掉落物在移除後會變成永不消失。
 
+---
 
 # DropTimer
 
+DropTimer is an item despawn timer plugin for Paper servers (1.21.11 – 26.x). Set how long dropped items stay on the ground server-wide, per world, or per item through an in-game GUI with full NBT matching — anywhere from a few seconds to 99 minutes 59 seconds, or never. Changes apply instantly to items already on the ground, with no restart required.
 
-> **Update Checker**: When [HttpHub](https://github.com/clre20/HttpHub) is installed, update checks and operator login alerts are handled centrally by HttpHub via virtual threads, preventing redundant background connections.
-
-DropTimer is an item despawn timer plugin designed specifically for Paper (Minecraft 1.21.11, 26.1 – 26.3) servers. Set how long dropped items stay on the ground server-wide, per world, or per item through an in-game GUI with full NBT matching — anywhere from a few seconds to 99 minutes 59 seconds, or never. Changes apply instantly to items already on the ground, with no restart required.
+> **Update Checker**: When [HttpHub](https://github.com/clre20/HttpHub) is installed, update checks and admin join notices are handled centrally by HttpHub, so each plugin doesn't open its own connections and background threads.
 
 ## Features
 
@@ -143,9 +155,12 @@ DropTimer is an item despawn timer plugin designed specifically for Paper (Minec
   * Warns in the console when Paper's `alt-item-despawn-rate` is enabled, since it may conflict.
 * **Config File Protection**:
   * When the config version changes, new options are added automatically while existing values and comments are kept; the old file is backed up as `config.yml.bak`.
+  * All display text is in `messages.yml`, and missing keys are filled in automatically.
+  * Besides `items.yml`, item rules can also be placed in the `items/` folder (nested subfolders allowed).
   * If `config.yml` or `items.yml` becomes malformed, it is automatically backed up as a `.broken-<time>` file and the plugin keeps running with defaults, so your data is never overwritten.
 * **Update Notifications**:
-  * Checks GitHub for the latest release on startup and when running `/dt`; it only notifies and never downloads automatically.
+  * Checks GitHub for the latest release on startup and when running `/dt`; it only notifies and never downloads automatically. Results are cached for 10 minutes, with no polling.
+  * When a new version is out, admins are notified 3 seconds after joining.
 
 ## Commands & Permissions
 
@@ -205,6 +220,15 @@ Return to the global setting:
    * **Worlds**: Choose which worlds the rule applies to; leaving all unchecked means every world.
    * **Priority**: When an item matches multiple rules, Full NBT rules win first; among rules of the same mode, the one listed earlier wins.
 
+## Configuration
+
+| Option | Description | Default |
+| :--- | :--- | :--- |
+| `despawn-time` | Global despawn time: seconds, `minutes:seconds` or `never` | `"5:00"` |
+| `worlds` | Per-world despawn times (unlisted worlds follow the global setting) | `{}` |
+| `chat-input.timeout` / `cancel-word` | Chat input timeout in seconds / word that cancels | `60` / `取消` |
+| `update-checker.check-on-startup` | Check for updates in the background on start (also controls whether `/dt version` connects) | `true` |
+| `update-checker.notify-on-join` | Players with `droptimer.version` get a notice 3 seconds after joining when a new version is out | `true` |
 
 Item rules are stored in `plugins/DropTimer/items.yml` and any `.yml` file under `items/` (subfolders allowed); editing them through the `/dt item` GUI is recommended.
 
