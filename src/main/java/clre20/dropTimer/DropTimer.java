@@ -32,7 +32,17 @@ public final class DropTimer extends JavaPlugin {
     @Override
     public void onEnable() {
         if (!isPaper()) {
-            getLogger().severe("DropTimer requires Paper (1.21.11, 26.1-26.3); this server is not Paper, the plugin is disabled.");
+            // 這時訊息系統還不能用（可能不是 Paper），直接讀插件內建的 messages.yml
+            String text = "console.requires-paper";
+            try (java.io.InputStream in = getResource("messages.yml")) {
+                if (in != null) {
+                    text = YamlConfiguration.loadConfiguration(new java.io.InputStreamReader(in,
+                            java.nio.charset.StandardCharsets.UTF_8)).getString("console.requires-paper", text);
+                }
+            } catch (Exception ignored) {
+                // 讀不到時只顯示鍵名
+            }
+            getLogger().severe(text);
             getServer().getPluginManager().disablePlugin(this);
             return;
         }

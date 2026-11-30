@@ -246,3 +246,4 @@ console:
   items-duplicate-id: "{file} 的規則 #{id} 與其他檔案重複，已略過"
   items-rule-failed: "{file} 有一條規則讀取失敗，已略過：{preview}"
   items-save-failed: "無法儲存 {file}"
+  requires-paper: "DropTimer 需要 Paper（1.21.11、26.1～26.3），這個伺服器不是 Paper，插件已停用"
