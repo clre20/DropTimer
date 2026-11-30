@@ -63,10 +63,12 @@ public final class DropTimer extends JavaPlugin {
         Bukkit.getScheduler().runTask(this, () -> despawn.applyAll());
 
         warnAltDespawnRate();
-        // 有 HttpHub 時交給它集中檢查（它會讀 config 的 update-checker 開關）
+        // 有 HttpHub 時交給它集中檢查；config 關掉檢查更新時也不交給它
         if (getServer().getPluginManager().isPluginEnabled("HttpHub") && clre20.httpHub.api.HttpHubAPI.isAvailable()) {
-            clre20.httpHub.api.HttpHubAPI.registerUpdateCheck(this, UpdateChecker.REPO, getPluginMeta().getVersion(),
-                    clre20.dropTimer.command.DtCommand.P_VERSION, null);
+            if (config.isUpdateCheckEnabled()) {
+                clre20.httpHub.api.HttpHubAPI.registerUpdateCheck(this, UpdateChecker.REPO, getPluginMeta().getVersion(),
+                        clre20.dropTimer.command.DtCommand.P_VERSION, null);
+            }
         } else if (config.isUpdateCheckEnabled()) {
             updater.logOnStartup();
         }
