@@ -78,7 +78,7 @@ public final class UpdateChecker implements Listener {
 
     /** /dt version */
     public void reply(CommandSender to) {
-        Msg.say(to, "version.current", "version", current);
+        Msg.say(to, "version.current", "current", current);
         if (!plugin.config().isUpdateCheckEnabled()) {
             Msg.say(to, "version.disabled");
             return;
